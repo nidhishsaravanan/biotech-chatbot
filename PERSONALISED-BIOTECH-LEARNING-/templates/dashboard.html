@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Analytics — NeuroviaX AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --cyan:   #00f5ff;
+      --green:  #a8ff3e;
+      --purple: #7b4fff;
+      --red:    #ef4444;
+      --warn:   #f59e0b;
+      --dark:   #050c14;
+      --dark2:  #081020;
+      --dark3:  #0d1a2e;
+      --glass:  rgba(8,20,40,0.75);
+      --border: rgba(0,245,255,0.15);
+      --text:   #e8f4ff;
+      --text2:  rgba(200,230,255,0.55);
+      --nav-h:  64px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--dark);
+      color: var(--text);
+      font-family: 'Rajdhani', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    #bgCanvas { position: fixed; inset: 0; z-index: 0; }
+    .vignette {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(5,12,20,0.92) 100%);
+    }
+
+    /* ══ NAVBAR ══ */
+    .navbar {
+      position: fixed; top: 0; left: 0; right: 0;
+      height: var(--nav-h); z-index: 100;
+      display: flex; align-items: center; padding: 0 2rem;
+      background: rgba(5,12,20,0.88);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-brand {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900; font-size: 1rem; letter-spacing: 0.1em;
+      background: linear-gradient(135deg, #fff 0%, var(--cyan) 50%, var(--green) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; text-decoration: none; margin-right: 2.5rem;
+    }
+    .nav-pills {
+      display: flex; align-items: center;
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(0,245,255,0.1);
+      border-radius: 50px; padding: 5px; gap: 2px;
+    }
+    .nav-pill {
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 600; font-size: 0.85rem; letter-spacing: 0.06em;
+      color: var(--text2); text-decoration: none;
+      padding: 0.45rem 1.3rem; border-radius: 50px;
+      border: none; background: transparent; cursor: pointer;
+      transition: all 0.25s; white-space: nowrap;
+    }
+    .nav-pill:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+    .nav-pill.active { background: rgba(0,0,0,0.5); color: var(--cyan); position: relative; }
+    .nav-pill.active::before {
+      content: ''; position: absolute; inset: -1.5px; border-radius: 50px;
+      background: linear-gradient(135deg, var(--cyan), var(--purple), var(--green)); z-index: -1;
+    }
+    .nav-right { margin-left: auto; display: flex; align-items: center; gap: 1rem; }
+    .nav-avatar {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--cyan), var(--green));
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-family: 'Orbitron', sans-serif; font-size: 0.65rem; font-weight: 700; color: #050c14;
+    }
+    .nav-user-name { font-size: 0.82rem; color: var(--text2); }
+    .nav-logout {
+      font-family: 'Rajdhani', sans-serif; font-size: 0.75rem; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--text2); text-decoration: none;
+      padding: 0.35rem 0.9rem; border: 1px solid var(--border);
+      border-radius: 50px; transition: all 0.2s;
+    }
+    .nav-logout:hover { color: var(--cyan); border-color: var(--cyan); }
+
+    /* ══ PAGE ══ */
+    .page {
+      position: relative; z-index: 2;
+      padding: calc(var(--nav-h) + 2rem) 1.5rem 4rem;
+      max-width: 1100px; margin: 0 auto;
+    }
+
+    /* ══ PAGE HEADER ══ */
+    .page-header { margin-bottom: 2rem; }
+    .page-eyebrow {
+      font-family: 'Rajdhani', sans-serif; font-size: 0.75rem;
+      letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--cyan); margin-bottom: 0.4rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .page-eyebrow::before { content: '✦'; font-size: 0.55rem; }
+    .page-title {
+      font-family: 'Orbitron', sans-serif; font-weight: 900;
+      font-size: clamp(1.5rem, 3vw, 2.2rem);
+      background: linear-gradient(135deg, #fff 0%, var(--cyan) 50%, var(--green) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; filter: drop-shadow(0 0 16px rgba(0,245,255,0.3));
+    }
+    .page-sub { color: var(--text2); font-size: 0.88rem; margin-top: 0.3rem; }
+
+    /* ══ GLASS CARD ══ */
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.4rem 1.5rem;
+      position: relative; overflow: hidden;
+      animation: fadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both;
+    }
+    .card::before {
+      content: ''; position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent); opacity: 0.25;
+    }
+    @keyframes fadeUp {
+      from { opacity:0; transform: translateY(16px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+    .card-title {
+      font-family: 'Orbitron', sans-serif; font-size: 0.68rem;
+      letter-spacing: 0.15em; text-transform: uppercase;
+      color: var(--cyan); margin-bottom: 1rem;
+    }
+
+    /* ══ STAT CARDS ROW ══ */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem; margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: var(--glass); border: 1px solid var(--border);
+      border-radius: 14px; padding: 1.2rem 1rem;
+      text-align: center; position: relative; overflow: hidden;
+      animation: fadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .stat-card:hover { border-color: var(--cyan); transform: translateY(-3px); }
+    .stat-card::before {
+      content: ''; position: absolute; top: 0; left: 15%; right: 15%; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent); opacity: 0.3;
+    }
+    .stat-icon { font-size: 1.6rem; display: block; margin-bottom: 0.5rem; }
+    .stat-num {
+      font-family: 'Orbitron', sans-serif; font-weight: 900;
+      font-size: 1.8rem; color: var(--cyan); display: block;
+      line-height: 1; margin-bottom: 0.3rem;
+    }
+    .stat-num.green  { color: var(--green); }
+    .stat-num.purple { color: var(--purple); }
+    .stat-num.warn   { color: var(--warn); }
+    .stat-label { font-size: 0.75rem; color: var(--text2); letter-spacing: 0.06em; }
+    .stat-delta {
+      font-family: 'Rajdhani', sans-serif; font-size: 0.7rem;
+      margin-top: 0.3rem; display: block;
+    }
+    .stat-delta.up   { color: var(--green); }
+    .stat-delta.down { color: var(--red); }
+    .stat-delta.neu  { color: var(--text2); }
+
+    /* ══ GRID LAYOUTS ══ */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; margin-bottom: 1.2rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.2rem; margin-bottom: 1.2rem; }
+    .col-span-2 { grid-column: span 2; }
+
+    /* Chart wrapper */
+    .chart-wrap { position: relative; width: 100%; }
+    .chart-wrap.tall  { height: 220px; }
+    .chart-wrap.short { height: 180px; }
+
+    /* ══ TOPIC PERFORMANCE TABLE ══ */
+    .perf-table { width: 100%; border-collapse: collapse; }
+    .perf-table th {
+      font-family: 'Orbitron', sans-serif; font-size: 0.6rem;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--text2); padding: 0 0.5rem 0.7rem;
+      text-align: left; border-bottom: 1px solid var(--border);
+    }
+    .perf-table td {
+      padding: 0.65rem 0.5rem; font-size: 0.85rem;
+      border-bottom: 1px solid rgba(0,245,255,0.05); vertical-align: middle;
+    }
+    .perf-table tr:last-child td { border-bottom: none; }
+    .perf-table tr:hover td { background: rgba(0,245,255,0.03); }
+
+    .score-pill {
+      display: inline-block; padding: 2px 10px; border-radius: 50px;
+      font-family: 'Orbitron', sans-serif; font-size: 0.62rem; font-weight: 700;
+    }
+    .pill-high   { background: rgba(168,255,62,0.1);  color: var(--green);  border: 1px solid rgba(168,255,62,0.25); }
+    .pill-mid    { background: rgba(0,245,255,0.1);   color: var(--cyan);   border: 1px solid rgba(0,245,255,0.25); }
+    .pill-low    { background: rgba(239,68,68,0.1);   color: var(--red);    border: 1px solid rgba(239,68,68,0.25); }
+    .pill-warn   { background: rgba(245,158,11,0.1);  color: var(--warn);   border: 1px solid rgba(245,158,11,0.25); }
+
+    .mini-bar-wrap { width: 80px; height: 5px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
+    .mini-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--cyan), var(--green)); }
+
+    .rec-chip {
+      display: inline-block; padding: 2px 9px; border-radius: 50px;
+      font-size: 0.62rem; font-family: 'Rajdhani', sans-serif;
+      font-weight: 600; letter-spacing: 0.06em;
+    }
+    .rec-advance { background: rgba(168,255,62,0.1); color: var(--green); border: 1px solid rgba(168,255,62,0.2); }
+    .rec-review  { background: rgba(245,158,11,0.1); color: var(--warn);  border: 1px solid rgba(245,158,11,0.2); }
+    .rec-revise  { background: rgba(239,68,68,0.1);  color: var(--red);   border: 1px solid rgba(239,68,68,0.2); }
+
+    /* ══ ACTIVITY HEATMAP ══ */
+    .heatmap {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-top: 0.8rem;
+    }
+    .heat-cell {
+      width: 14px; height: 14px; border-radius: 3px;
+      background: rgba(0,245,255,0.06);
+      transition: transform 0.1s;
+      cursor: default;
+    }
+    .heat-cell:hover { transform: scale(1.3); }
+    .heat-1 { background: rgba(0,245,255,0.15); }
+    .heat-2 { background: rgba(0,245,255,0.35); }
+    .heat-3 { background: rgba(0,245,255,0.6);  }
+    .heat-4 { background: rgba(168,255,62,0.7); box-shadow: 0 0 6px rgba(168,255,62,0.3); }
+    .heat-legend { display: flex; align-items: center; gap: 6px; margin-top: 0.6rem; }
+    .heat-legend span { font-family: 'Rajdhani', sans-serif; font-size: 0.68rem; color: var(--text2); }
+    .hl-box { width: 12px; height: 12px; border-radius: 2px; }
+
+    /* ══ RECOMMENDATION CARDS ══ */
+    .rec-cards { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; }
+    .rec-card {
+      background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1rem;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .rec-card:hover { border-color: var(--cyan); transform: translateY(-3px); }
+    .rec-priority { font-family: 'Rajdhani', sans-serif; font-size: 0.7rem; letter-spacing: 0.08em; margin-bottom: 0.4rem; }
+    .rec-topic-name { font-size: 0.95rem; font-weight: 600; color: var(--text); margin-bottom: 0.3rem; }
+    .rec-reason { font-size: 0.75rem; color: var(--text2); margin-bottom: 0.8rem; line-height: 1.4; }
+    .rec-btn {
+      display: block; width: 100%; padding: 0.5rem;
+      background: linear-gradient(135deg, var(--cyan), var(--green));
+      border: none; border-radius: 8px; color: #050c14;
+      font-family: 'Orbitron', sans-serif; font-size: 0.62rem;
+      font-weight: 700; letter-spacing: 0.12em; cursor: pointer;
+      text-decoration: none; text-align: center;
+      transition: box-shadow 0.2s;
+      box-shadow: 0 0 12px rgba(0,245,255,0.2);
+    }
+    .rec-btn:hover { box-shadow: 0 0 22px rgba(0,245,255,0.45); }
+    .rec-btn-outline {
+      display: block; width: 100%; padding: 0.5rem;
+      background: transparent; border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text2);
+      font-family: 'Orbitron', sans-serif; font-size: 0.62rem;
+      letter-spacing: 0.12em; cursor: pointer;
+      text-decoration: none; text-align: center;
+      transition: all 0.2s;
+    }
+    .rec-btn-outline:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    /* Streak dots */
+    .streak-dots { display: flex; gap: 8px; margin-top: 0.6rem; }
+    .s-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: rgba(255,255,255,0.08); border: 1px solid var(--border);
+    }
+    .s-dot.done { background: var(--green); box-shadow: 0 0 8px rgba(168,255,62,0.5); border-color: var(--green); }
+    .s-dot.today { background: var(--cyan); box-shadow: 0 0 8px rgba(0,245,255,0.5); border-color: var(--cyan); animation: dotPulse 1.5s ease-in-out infinite; }
+
+    /* Status bar */
+    .status-bar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 1rem;
+      font-family: 'Rajdhani', sans-serif; font-size: 0.65rem;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: rgba(0,245,255,0.35); z-index: 10; white-space: nowrap;
+    }
+    .status-dot {
+      width: 5px; height: 5px; background: var(--green);
+      border-radius: 50%; box-shadow: 0 0 6px var(--green);
+      animation: dotPulse 2s ease-in-out infinite;
+    }
+    @keyframes dotPulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    @media (max-width: 768px) {
+      .stats-row  { grid-template-columns: repeat(2,1fr); }
+      .grid-2     { grid-template-columns: 1fr; }
+      .grid-3     { grid-template-columns: 1fr; }
+      .rec-cards  { grid-template-columns: 1fr; }
+      .col-span-2 { grid-column: span 1; }
+      .nav-pills .nav-pill { padding: 0.4rem 0.7rem; font-size: 0.75rem; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="vignette"></div>
+
+<!-- ══ NAVBAR ══ -->
+<nav class="navbar">
+  <a href="/learn" class="nav-brand">NeuroviaX AI</a>
+  <div class="nav-pills">
+    <a href="/learn"     class="nav-pill">🧬 Learning Path</a>
+    <a href="/dashboard" class="nav-pill active">📊 Analytics</a>
+    <a href="/quiz"      class="nav-pill">⚡ Quiz</a>
+  </div>
+  <div class="nav-right">
+    <div class="nav-avatar" id="navAvatar">NV</div>
+    <span class="nav-user-name" id="navName">User</span>
+    <a href="login.html" class="nav-logout">⏻ Logout</a>
+  </div>
+</nav>
+
+<!-- ══ PAGE ══ -->
+<div class="page">
+
+  <!-- Header -->
+  <div class="page-header">
+    <div class="page-eyebrow">NeuroviaX · Your Analytics</div>
+    <div class="page-title">Learning Dashboard 📊</div>
+    <p class="page-sub" id="dashGreeting">Here's your biotech learning overview</p>
+  </div>
+
+  <!-- ── STAT CARDS ── -->
+  <div class="stats-row">
+    <div class="stat-card" style="animation-delay:0.05s">
+      <span class="stat-icon">📚</span>
+      <span class="stat-num" id="s-topics">0</span>
+      <span class="stat-label">Topics Studied</span>
+      <span class="stat-delta up" id="s-topics-d">—</span>
+    </div>
+    <div class="stat-card" style="animation-delay:0.1s">
+      <span class="stat-icon">⚡</span>
+      <span class="stat-num green" id="s-quizzes">0</span>
+      <span class="stat-label">Quizzes Taken</span>
+      <span class="stat-delta up" id="s-quizzes-d">—</span>
+    </div>
+    <div class="stat-card" style="animation-delay:0.15s">
+      <span class="stat-icon">🎯</span>
+      <span class="stat-num purple" id="s-avg">0%</span>
+      <span class="stat-label">Avg Quiz Score</span>
+      <span class="stat-delta neu" id="s-avg-d">—</span>
+    </div>
+    <div class="stat-card" style="animation-delay:0.2s">
+      <span class="stat-icon">🔥</span>
+      <span class="stat-num warn" id="s-streak">0</span>
+      <span class="stat-label">Day Streak</span>
+      <span class="stat-delta up" id="s-streak-d">Keep it up!</span>
+    </div>
+  </div>
+
+  <!-- ── ROW: Score Trend + Mastery Donut ── -->
+  <div class="grid-2" style="margin-bottom:1.2rem">
+    <div class="card" style="animation-delay:0.25s">
+      <div class="card-title">Quiz Score Trend</div>
+      <div class="chart-wrap tall">
+        <canvas id="scoreChart"></canvas>
+      </div>
+    </div>
+    <div class="card" style="animation-delay:0.3s">
+      <div class="card-title">Topic Mastery</div>
+      <div class="chart-wrap short">
+        <canvas id="masteryChart"></canvas>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.8rem" id="masteryLegend"></div>
+    </div>
+  </div>
+
+  <!-- ── ROW: Radar + Streak ── -->
+  <div class="grid-2" style="margin-bottom:1.2rem">
+    <div class="card" style="animation-delay:0.35s">
+      <div class="card-title">Skill Radar</div>
+      <div class="chart-wrap tall">
+        <canvas id="radarChart"></canvas>
+      </div>
+    </div>
+    <div class="card" style="animation-delay:0.4s">
+      <div class="card-title">7-Day Streak</div>
+      <div class="streak-dots" id="streakDots"></div>
+      <div style="margin-top:1.2rem">
+        <div class="card-title" style="margin-bottom:0.8rem">XP Progress</div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:0.4rem">
+          <span style="font-size:0.8rem;color:var(--text2)">Total XP</span>
+          <span style="font-family:'Orbitron',sans-serif;font-size:0.8rem;color:var(--cyan)" id="xpTotal">0 XP</span>
+        </div>
+        <div style="height:8px;background:rgba(255,255,255,0.06);border-radius:4px;overflow:hidden">
+          <div id="xpBar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:4px;transition:width 1.5s ease"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:0.3rem">
+          <span style="font-size:0.68rem;color:var(--text2)">Level 1</span>
+          <span style="font-size:0.68rem;color:var(--text2)">Level 2 (500 XP)</span>
+        </div>
+      </div>
+      <!-- Recent quiz history -->
+      <div style="margin-top:1.2rem">
+        <div class="card-title" style="margin-bottom:0.8rem">Recent Quizzes</div>
+        <div id="recentQuizzes" style="display:flex;flex-direction:column;gap:0.5rem">
+          <span style="font-size:0.8rem;color:var(--text2)">No quizzes yet — take one!</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TOPIC PERFORMANCE TABLE ── -->
+  <div class="card" style="animation-delay:0.45s;margin-bottom:1.2rem">
+    <div class="card-title">Topic Performance</div>
+    <table class="perf-table" id="perfTable">
+      <thead>
+        <tr>
+          <th>Topic</th>
+          <th>Best Score</th>
+          <th>Mastery</th>
+          <th>Status</th>
+          <th>Recommendation</th>
+        </tr>
+      </thead>
+      <tbody id="perfBody"></tbody>
+    </table>
+  </div>
+
+  <!-- ── ACTIVITY HEATMAP ── -->
+  <div class="card" style="animation-delay:0.5s;margin-bottom:1.2rem">
+    <div class="card-title">30-Day Activity</div>
+    <div class="heatmap" id="heatmap"></div>
+    <div class="heat-legend">
+      <span>Less</span>
+      <div class="hl-box" style="background:rgba(0,245,255,0.06)"></div>
+      <div class="hl-box heat-1"></div>
+      <div class="hl-box heat-2"></div>
+      <div class="hl-box heat-3"></div>
+      <div class="hl-box heat-4"></div>
+      <span>More</span>
+    </div>
+  </div>
+
+  <!-- ── AI RECOMMENDATIONS ── -->
+  <div class="card" style="animation-delay:0.55s">
+    <div class="card-title">🤖 AI Recommendations</div>
+    <div class="rec-cards" id="recCards"></div>
+  </div>
+
+</div><!-- /page -->
+
+<div class="status-bar">
+  <div class="status-dot"></div>
+  <span>Analytics Live</span>
+  <span>|</span>
+  <span>NeuroviaX v1.0</span>
+</div>
+
+<script>
+/* ══════════════════════════════════
+   LOAD USER DATA
+══════════════════════════════════ */
+const storedName  = sessionStorage.getItem('nvx_name')  || 'Student';
+const storedEmail = sessionStorage.getItem('nvx_email') || '';
+const scores      = JSON.parse(sessionStorage.getItem('nvx_scores') || '[]');
+
+function extractName(email) {
+  if (!email) return storedName;
+  const local = email.split('@')[0];
+  return local.split(/[._-]/)[0].charAt(0).toUpperCase() + local.split(/[._-]/)[0].slice(1);
+}
+const displayName = storedName !== 'Student' ? storedName : extractName(storedEmail);
+
+document.getElementById('navAvatar').textContent = displayName.substring(0,2).toUpperCase();
+document.getElementById('navName').textContent   = displayName;
+document.getElementById('dashGreeting').textContent =
+  `Welcome back, ${displayName}! Here's your biotech learning overview 🧬`;
+
+/* ══════════════════════════════════
+   COMPUTE STATS
+══════════════════════════════════ */
+const totalQuizzes = scores.length;
+const avgScore     = totalQuizzes
+  ? Math.round(scores.reduce((a,b) => a + b.pct, 0) / totalQuizzes)
+  : 0;
+const totalXP      = scores.reduce((a,b) => a + b.score * 10, 0);
+const topicsSet    = new Set(scores.map(s => s.topic));
+const topicsCount  = Math.max(topicsSet.size, totalQuizzes > 0 ? 2 : 0);
+
+// Animate count-up
+function countUp(el, target, suffix='', duration=1200) {
+  let start = 0;
+  const step = target / (duration / 16);
+  const timer = setInterval(() => {
+    start = Math.min(start + step, target);
+    el.textContent = Math.round(start) + suffix;
+    if (start >= target) clearInterval(timer);
+  }, 16);
+}
+
+countUp(document.getElementById('s-topics'),  topicsCount);
+countUp(document.getElementById('s-quizzes'), totalQuizzes);
+countUp(document.getElementById('s-avg'),     avgScore, '%');
+countUp(document.getElementById('s-streak'),  Math.min(totalQuizzes, 5));
+
+document.getElementById('s-topics-d').textContent  = topicsCount  > 0 ? `↑ ${topicsCount} topics` : '— Start learning!';
+document.getElementById('s-quizzes-d').textContent = totalQuizzes > 0 ? `↑ ${totalQuizzes} completed` : '— Take your first quiz!';
+document.getElementById('s-avg-d').textContent     = avgScore     > 0 ? (avgScore >= 70 ? '↑ Great performance' : '↓ Keep practicing') : '— No data yet';
+
+// XP bar
+const xpPct = Math.min((totalXP / 500) * 100, 100);
+document.getElementById('xpTotal').textContent = `${totalXP} XP`;
+setTimeout(() => { document.getElementById('xpBar').style.width = xpPct + '%'; }, 300);
+
+/* ══════════════════════════════════
+   RECENT QUIZZES
+══════════════════════════════════ */
+const recentDiv = document.getElementById('recentQuizzes');
+if (scores.length > 0) {
+  recentDiv.innerHTML = '';
+  scores.slice(-4).reverse().forEach(s => {
+    const d = new Date(s.date);
+    const label = s.topic === 'Full Course' ? '🧬 Full Course' : `🔬 ${s.topic}`;
+    const cls   = s.pct >= 70 ? 'pill-high' : s.pct >= 50 ? 'pill-mid' : 'pill-low';
+    const div = document.createElement('div');
+    div.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:0.5rem 0.7rem;background:rgba(0,0,0,0.25);border-radius:8px;border:1px solid rgba(0,245,255,0.07)';
+    div.innerHTML = `
+      <span style="font-size:0.82rem">${label}</span>
+      <div style="display:flex;align-items:center;gap:0.6rem">
+        <span class="score-pill ${cls}">${s.pct}%</span>
+        <span style="font-size:0.68rem;color:var(--text2)">${d.toLocaleDateString()}</span>
+      </div>`;
+    recentDiv.appendChild(div);
+  });
+}
+
+/* ══════════════════════════════════
+   STREAK DOTS
+══════════════════════════════════ */
+const streakEl  = document.getElementById('streakDots');
+const streakDays= ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const doneCount = Math.min(totalQuizzes, 5);
+streakDays.forEach((day, i) => {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:4px';
+  const dot = document.createElement('div');
+  dot.className = `s-dot ${i < doneCount ? 'done' : i === doneCount ? 'today' : ''}`;
+  const lbl = document.createElement('span');
+  lbl.style.cssText = 'font-size:0.6rem;color:var(--text2);font-family:"Rajdhani",sans-serif';
+  lbl.textContent = day;
+  wrap.appendChild(dot); wrap.appendChild(lbl);
+  streakEl.appendChild(wrap);
+});
+
+/* ══════════════════════════════════
+   TOPIC PERF TABLE
+══════════════════════════════════ */
+const TOPIC_DATA = [
+  { emoji:'🧫', name:'Cell Structure',      score: 95, status:'Mastered' },
+  { emoji:'🧬', name:'DNA Replication',     score: 72, status:'In Progress' },
+  { emoji:'🔄', name:'Transcription',       score: 58, status:'Needs Review' },
+  { emoji:'🔬', name:'PCR Techniques',      score: 85, status:'Strong' },
+  { emoji:'✂️', name:'CRISPR-Cas9',         score:  0, status:'Not Started' },
+  { emoji:'🧪', name:'Gel Electrophoresis', score: 90, status:'Mastered' },
+  { emoji:'💉', name:'Gene Therapy',        score:  0, status:'Not Started' },
+  { emoji:'💻', name:'Bioinformatics',      score:  0, status:'Not Started' },
+];
+
+// Overlay real quiz scores if available
+scores.forEach(s => {
+  const match = TOPIC_DATA.find(t => t.name.toLowerCase().includes((s.topic||'').toLowerCase()));
+  if (match && s.pct > match.score) { match.score = s.pct; match.status = s.pct>=70?'Strong':'Needs Review'; }
+});
+
+const tbody = document.getElementById('perfBody');
+TOPIC_DATA.forEach(t => {
+  const sc  = t.score;
+  const cls = sc >= 80 ? 'pill-high' : sc >= 60 ? 'pill-mid' : sc >= 40 ? 'pill-warn' : 'pill-low';
+  const rec = sc >= 80 ? '<span class="rec-chip rec-advance">Advance ↑</span>'
+            : sc >= 60 ? '<span class="rec-chip rec-review">Review ↺</span>'
+            : sc >   0 ? '<span class="rec-chip rec-revise">Revise ✕</span>'
+            :            '<span style="color:var(--text2);font-size:0.75rem">— Start</span>';
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><span style="margin-right:6px">${t.emoji}</span>${t.name}</td>
+    <td><span class="score-pill ${cls}">${sc > 0 ? sc+'%' : '—'}</span></td>
+    <td>
+      <div class="mini-bar-wrap">
+        <div class="mini-bar-fill" style="width:${sc}%"></div>
+      </div>
+    </td>
+    <td><span style="font-size:0.8rem;color:var(--text2)">${t.status}</span></td>
+    <td>${rec}</td>`;
+  tbody.appendChild(tr);
+});
+
+/* ══════════════════════════════════
+   HEATMAP
+══════════════════════════════════ */
+const heatmap = document.getElementById('heatmap');
+const heatLevels = [0,0,1,0,2,1,3,0,1,4,2,1,0,3,1,2,0,1,3,2,4,1,0,2,1,3,0,1,2,4];
+heatLevels.forEach((lvl, i) => {
+  const cell = document.createElement('div');
+  cell.className = `heat-cell ${lvl > 0 ? 'heat-'+lvl : ''}`;
+  cell.title = `Day ${i+1}: ${['No activity','Light','Moderate','Active','Intense'][lvl]}`;
+  heatmap.appendChild(cell);
+});
+
+/* ══════════════════════════════════
+   AI RECOMMENDATIONS
+══════════════════════════════════ */
+const recs = [
+  { priority:'🔴 Urgent',   color:'rgba(239,68,68,0.08)',  border:'rgba(239,68,68,0.2)',
+    topic:'Transcription & Translation', reason:'Score 58% — significant gaps found', type:'study' },
+  { priority:'🟡 Suggested', color:'rgba(245,158,11,0.06)', border:'rgba(245,158,11,0.2)',
+    topic:'DNA Replication (Revisit)',   reason:'Score 72% — a few concepts to reinforce', type:'quiz' },
+  { priority:'🟢 Next Up',   color:'rgba(168,255,62,0.06)', border:'rgba(168,255,62,0.2)',
+    topic:'CRISPR-Cas9',                reason:'You\'re ready to advance!', type:'start' },
+];
+const recGrid = document.getElementById('recCards');
+recs.forEach(r => {
+  const div = document.createElement('div');
+  div.className = 'rec-card';
+  div.style.background = r.color;
+  div.style.borderColor = r.border;
+  div.innerHTML = `
+    <div class="rec-priority">${r.priority}</div>
+    <div class="rec-topic-name">${r.topic}</div>
+    <div class="rec-reason">${r.reason}</div>
+    ${r.type === 'study'
+      ? `<a href="/learn" class="rec-btn">Study Now →</a>`
+      : r.type === 'quiz'
+      ? `<a href="/quiz"  class="rec-btn-outline">Take Quiz →</a>`
+      : `<a href="/learn" class="rec-btn">Start Learning →</a>`}`;
+  recGrid.appendChild(div);
+});
+
+/* ══════════════════════════════════
+   CHARTS
+══════════════════════════════════ */
+Chart.defaults.color = 'rgba(200,230,255,0.55)';
+Chart.defaults.font.family = "'Rajdhani', sans-serif";
+
+// Score trend data
+const trendLabels = scores.length >= 2
+  ? scores.map((_,i) => `Quiz ${i+1}`)
+  : ['Q1','Q2','Q3','Q4','Q5','Q6','Q7'];
+const trendData = scores.length >= 2
+  ? scores.map(s => s.pct)
+  : [55, 65, 72, 68, 80, 78, 88];
+
+// ─ Score Trend Line Chart ─
+new Chart(document.getElementById('scoreChart'), {
+  type: 'line',
+  data: {
+    labels: trendLabels,
+    datasets: [{
+      label: 'Score %',
+      data: trendData,
+      borderColor: '#00f5ff',
+      backgroundColor: 'rgba(0,245,255,0.07)',
+      pointBackgroundColor: '#00f5ff',
+      pointBorderColor: '#050c14',
+      pointRadius: 5,
+      pointHoverRadius: 7,
+      tension: 0.4,
+      fill: true,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: 'rgba(0,245,255,0.06)' }, ticks: { font: { size: 10 } } },
+      y: {
+        grid: { color: 'rgba(0,245,255,0.06)' },
+        ticks: { font: { size: 10 }, callback: v => v + '%' },
+        min: 0, max: 100,
+      }
+    }
+  }
+});
+
+// ─ Mastery Donut ─
+const masteryDone = TOPIC_DATA.filter(t => t.score >= 80).length;
+const masteryProg = TOPIC_DATA.filter(t => t.score > 0 && t.score < 80).length;
+const masteryNone = TOPIC_DATA.filter(t => t.score === 0).length;
+
+new Chart(document.getElementById('masteryChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Mastered', 'In Progress', 'Not Started'],
+    datasets: [{
+      data: [masteryDone, masteryProg, masteryNone],
+      backgroundColor: ['rgba(168,255,62,0.75)', 'rgba(0,245,255,0.55)', 'rgba(255,255,255,0.07)'],
+      borderColor:     ['rgba(168,255,62,0.9)',  'rgba(0,245,255,0.8)',  'rgba(255,255,255,0.1)'],
+      borderWidth: 1, hoverOffset: 8,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '68%',
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}` } }
+    }
+  }
+});
+
+// Mastery legend
+const masteryLegend = document.getElementById('masteryLegend');
+[
+  { label:`Mastered (${masteryDone})`,     color:'var(--green)' },
+  { label:`In Progress (${masteryProg})`,  color:'var(--cyan)'  },
+  { label:`Not Started (${masteryNone})`,  color:'rgba(255,255,255,0.2)' },
+].forEach(item => {
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:0.78rem;color:var(--text2)';
+  row.innerHTML = `<span style="width:10px;height:10px;border-radius:2px;background:${item.color};flex-shrink:0"></span>${item.label}`;
+  masteryLegend.appendChild(row);
+});
+
+// ─ Radar Chart ─
+new Chart(document.getElementById('radarChart'), {
+  type: 'radar',
+  data: {
+    labels: ['Molecular Bio', 'Genetics', 'Lab Techniques', 'Applications', 'Bioinformatics', 'Cell Biology'],
+    datasets: [{
+      label: 'Your Skill',
+      data: [72, 58, 85, 45, 30, 95],
+      backgroundColor: 'rgba(0,245,255,0.1)',
+      borderColor: 'rgba(0,245,255,0.8)',
+      pointBackgroundColor: '#00f5ff',
+      pointHoverRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      r: {
+        grid:      { color: 'rgba(0,245,255,0.08)' },
+        angleLines:{ color: 'rgba(0,245,255,0.08)' },
+        pointLabels: { font: { size: 10 }, color: 'rgba(200,230,255,0.6)' },
+        ticks: { display: false },
+        min: 0, max: 100,
+      }
+    }
+  }
+});
+
+/* ══════════════════════════════════
+   PARTICLE CANVAS
+══════════════════════════════════ */
+const canvas = document.getElementById('bgCanvas');
+const ctx    = canvas.getContext('2d');
+let W, H, particles;
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+
+class Particle {
+  constructor() { this.reset(); }
+  reset() {
+    this.x=Math.random()*W; this.y=Math.random()*H;
+    this.vx=(Math.random()-.5)*.25; this.vy=(Math.random()-.5)*.25;
+    this.r=Math.random()*1.4+.5;
+    this.color=Math.random()>.6?'#00f5ff':Math.random()>.5?'#a8ff3e':'#7b4fff';
+    this.alpha=Math.random()*.35+.08; this.pulse=Math.random()*Math.PI*2;
+  }
+  update(){this.x+=this.vx;this.y+=this.vy;this.pulse+=.015;if(this.x<0||this.x>W||this.y<0||this.y>H)this.reset();}
+  draw(){
+    const a=this.alpha*(.5+.5*Math.sin(this.pulse));
+    ctx.save();ctx.globalAlpha=a;ctx.fillStyle=this.color;ctx.shadowColor=this.color;ctx.shadowBlur=5;
+    ctx.beginPath();ctx.arc(this.x,this.y,this.r,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+}
+
+function drawConn(){
+  for(let i=0;i<particles.length;i++)for(let j=i+1;j<particles.length;j++){
+    const dx=particles[i].x-particles[j].x,dy=particles[i].y-particles[j].y,d=Math.sqrt(dx*dx+dy*dy);
+    if(d<100){ctx.save();ctx.globalAlpha=(1-d/100)*.08;ctx.strokeStyle='#00f5ff';ctx.lineWidth=.5;
+    ctx.beginPath();ctx.moveTo(particles[i].x,particles[i].y);ctx.lineTo(particles[j].x,particles[j].y);ctx.stroke();ctx.restore();}
+  }
+}
+
+let scanY=0;
+function loop(){
+  ctx.clearRect(0,0,W,H);
+  const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.8);
+  g.addColorStop(0,'rgba(8,20,40,1)');g.addColorStop(1,'rgba(3,8,14,1)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  scanY=(scanY+.6)%H;ctx.save();ctx.globalAlpha=.018;ctx.fillStyle='#00f5ff';ctx.fillRect(0,scanY,W,1.5);ctx.restore();
+  drawConn();particles.forEach(p=>{p.update();p.draw();});requestAnimationFrame(loop);
+}
+
+function init(){resize();particles=Array.from({length:Math.floor(W*H/18000)},()=>new Particle());}
+window.addEventListener('resize',init);
+init();loop();
+</script>
+</body>
+</html>

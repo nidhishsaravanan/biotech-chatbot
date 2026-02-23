@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NeuroviaX AI — Where AI Meets Biotech</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --cyan:   #00f5ff;
+      --green:  #a8ff3e;
+      --purple: #7b4fff;
+      --dark:   #050c14;
+      --dark2:  #081020;
+      --glow-c: rgba(0,245,255,0.35);
+      --glow-g: rgba(168,255,62,0.25);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--dark);
+      color: #fff;
+      font-family: 'Rajdhani', sans-serif;
+      overflow: hidden;
+    }
+
+    /* ── CANVAS BACKGROUND (particle circuit) ── */
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+
+    /* ── SCENE ── */
+    .scene {
+      position: relative;
+      z-index: 1;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+
+
+    @keyframes logoReveal {
+      0%   { opacity: 0; transform: scale(0.8); }
+      100% { opacity: 0.42; transform: scale(1); }
+    }
+    @keyframes logoPulse {
+      0%,100% { filter: drop-shadow(0 0 30px var(--cyan)) drop-shadow(0 0 80px rgba(0,245,255,0.2)) brightness(1.15); }
+      50%      { filter: drop-shadow(0 0 55px var(--cyan)) drop-shadow(0 0 120px rgba(168,255,62,0.25)) brightness(1.3); }
+    }
+
+    /* ── HEXAGON RING around logo ── */
+    .hex-ring {
+      position: absolute;
+      width: min(560px, 86vw);
+      height: min(560px, 86vw);
+      z-index: 3;
+      opacity: 0;
+      animation: ringReveal 1.5s ease forwards 0.6s;
+    }
+    .hex-ring svg { width: 100%; height: 100%; animation: hexSpin 20s linear infinite; }
+    @keyframes ringReveal { to { opacity: 1; } }
+    @keyframes hexSpin { to { transform: rotate(360deg); } }
+
+    /* ── TEXT LAYER (above logo) ── */
+    .text-layer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  text-align: center;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 2rem;
+  width: 100%;
+  max-width: 800px;
+
+  pointer-events: auto;   /* IMPORTANT → allow button click */
+}
+
+    /* Brand name */
+    .brand-name {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: clamp(2.6rem, 7vw, 6.5rem);
+      letter-spacing: 0.06em;
+      line-height: 1;
+      background: linear-gradient(135deg, #ffffff 0%, var(--cyan) 45%, var(--green) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 40px rgba(0,245,255,0.6));
+      opacity: 0;
+      animation: nameSlide 1.2s cubic-bezier(0.22,1,0.36,1) forwards 0.8s;
+      position: relative;
+    }
+
+    /* Glitch layers */
+    .brand-name::before,
+    .brand-name::after {
+      content: 'NeuroviaX AI';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #ffffff 0%, var(--cyan) 45%, var(--green) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .brand-name::before {
+      animation: glitch1 5s infinite 2s;
+      clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%);
+    }
+    .brand-name::after {
+      animation: glitch2 5s infinite 2.1s;
+      clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%);
+    }
+
+    @keyframes glitch1 {
+      0%,95%,100% { transform: translate(0); opacity: 0; }
+      96%          { transform: translate(-4px, 2px); opacity: 1; filter: hue-rotate(90deg); }
+      97%          { transform: translate(4px, -2px); opacity: 1; }
+      98%          { transform: translate(0); opacity: 0; }
+    }
+    @keyframes glitch2 {
+      0%,95%,100% { transform: translate(0); opacity: 0; }
+      96%          { transform: translate(4px, -2px); opacity: 1; filter: hue-rotate(-60deg); }
+      97%          { transform: translate(-4px, 2px); opacity: 1; }
+      98%          { transform: translate(0); opacity: 0; }
+    }
+
+    @keyframes nameSlide {
+      0%   { opacity: 0; transform: translateY(30px) skewX(-3deg); }
+      100% { opacity: 1; transform: translateY(0) skewX(0); }
+    }
+
+    /* Scan line that sweeps over the name */
+    .scan-line {
+      position: absolute;
+      left: -10%; width: 120%; height: 3px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--green), transparent);
+      filter: blur(1px);
+      animation: scanSweep 3s ease-in-out infinite 1.5s;
+      z-index: 11;
+      pointer-events: none;
+    }
+    @keyframes scanSweep {
+      0%   { top: -10%; opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 1; }
+      100% { top: 110%; opacity: 0; }
+    }
+
+    /* Divider line */
+    .divider {
+      width: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--green), transparent);
+      margin: 1rem auto;
+      animation: dividerExpand 1s ease forwards 1.8s;
+      filter: blur(0.5px);
+      box-shadow: 0 0 8px var(--cyan);
+    }
+    @keyframes dividerExpand {
+      to { width: min(500px, 70vw); }
+    }
+
+    /* Tagline */
+    .tagline {
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 300;
+      font-size: clamp(0.9rem, 2.2vw, 1.55rem);
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.0);
+      animation: taglineReveal 1.5s ease forwards 2s;
+      position: relative;
+    }
+    /* Typewriter effect via clip */
+    .tagline span {
+      display: inline-block;
+      overflow: hidden;
+      white-space: nowrap;
+      max-width: 0;
+      animation: typeOut 2s steps(28, end) forwards 2.2s;
+      color: rgba(200,240,255,0.88);
+    }
+    @keyframes taglineReveal { to { color: rgba(200,240,255,0.88); } }
+    @keyframes typeOut { to { max-width: 600px; } }
+
+    /* Cursor blink */
+    .tagline::after {
+      content: '|';
+      color: var(--cyan);
+      animation: blink 1s step-end infinite 2.2s;
+      font-weight: 400;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    /* ── CORNER DECORATIONS ── */
+    .corner {
+      position: fixed;
+      width: 60px; height: 60px;
+      z-index: 5;
+      opacity: 0;
+      animation: cornerFade 1s ease forwards 1s;
+    }
+    .corner svg { width: 100%; height: 100%; }
+    .corner-tl { top: 24px; left: 24px; }
+    .corner-tr { top: 24px; right: 24px; transform: scaleX(-1); }
+    .corner-bl { bottom: 24px; left: 24px; transform: scaleY(-1); }
+    .corner-br { bottom: 24px; right: 24px; transform: scale(-1,-1); }
+    @keyframes cornerFade { to { opacity: 1; } }
+
+    /* ── STATUS LINE ── */
+    .status-bar {
+      position: fixed;
+      bottom: 28px; left: 50%;
+      transform: translateX(-50%);
+      display: flex; align-items: center; gap: 1.5rem;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(0,245,255,0.5);
+      z-index: 10;
+      opacity: 0;
+      animation: fadeUp 1s ease forwards 3s;
+    }
+    .status-dot {
+      width: 6px; height: 6px;
+      background: var(--green);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--green);
+      animation: dotPulse 2s ease-in-out infinite;
+    }
+    @keyframes dotPulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    @keyframes fadeUp {
+      0%   { opacity:0; transform: translateX(-50%) translateY(10px); }
+      100% { opacity:1; transform: translateX(-50%) translateY(0); }
+    }
+
+    /* ── CTA BUTTONS ── */
+    .cta-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;          /* important */
+  margin-top: 2rem;     /* keep same vertical spacing */
+}
+
+    /* Shared base */
+    .cta-btn {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      border: none;
+      padding: 1rem 2.6rem;
+      border-radius: 4px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+      text-decoration: none;
+      display: inline-block;
+      margin: 0 auto;
+      display: block;
+    }
+    .cta-btn::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.25), transparent);
+      transform: translateX(-100%);
+      transition: transform 0.4s;
+    }
+    .cta-btn:hover::before { transform: translateX(100%); }
+
+    /* ── SINGLE LOGIN/REGISTER BUTTON ── */
+    .cta-btn {
+      color: #050c14 !important;
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--green) 100%);
+      box-shadow:
+        0 0 35px rgba(0,245,255,0.55),
+        0 0 90px rgba(168,255,62,0.28),
+        inset 0 1px 0 rgba(255,255,255,0.22);
+      font-size: 0.85rem;
+      padding: 1.15rem 4rem;
+      letter-spacing: 0.28em;
+      border-radius: 3px;
+      min-width: 280px;
+      text-align: center;
+    }
+    .cta-btn:hover {
+      transform: translateY(-5px) scale(1.03);
+      box-shadow:
+        0 0 60px rgba(0,245,255,0.8),
+        0 0 130px rgba(168,255,62,0.45),
+        inset 0 1px 0 rgba(255,255,255,0.28);
+      color: #050c14 !important;
+    }
+    .cta-btn:active { transform: translateY(-1px) scale(0.99); }
+    /* Outer glow ring on hover */
+    .cta-btn::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+      border-radius: 6px;
+      border: 1px solid rgba(0,245,255,0.35);
+      opacity: 0;
+      transition: opacity 0.4s, inset 0.4s;
+      pointer-events: none;
+    }
+    .cta-btn:hover::after { inset: -10px; opacity: 1; }
+
+    /* radial vignette */
+    .vignette {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(5,12,20,0.85) 100%);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Animated particle canvas -->
+  <canvas id="bgCanvas"></canvas>
+
+  <!-- Vignette overlay -->
+  <div class="vignette"></div>
+
+  <!-- Corner HUD decorations -->
+  <div class="corner corner-tl">
+    <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M2 30 L2 2 L30 2" stroke="#00f5ff" stroke-width="2" stroke-linecap="round"/>
+      <path d="M2 2 L14 14" stroke="#a8ff3e" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
+      <circle cx="2" cy="2" r="3" fill="#00f5ff"/>
+    </svg>
+  </div>
+  <div class="corner corner-tr">
+    <svg viewBox="0 0 60 60" fill="none">
+      <path d="M2 30 L2 2 L30 2" stroke="#00f5ff" stroke-width="2" stroke-linecap="round"/>
+      <path d="M2 2 L14 14" stroke="#a8ff3e" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
+      <circle cx="2" cy="2" r="3" fill="#00f5ff"/>
+    </svg>
+  </div>
+  <div class="corner corner-bl">
+    <svg viewBox="0 0 60 60" fill="none">
+      <path d="M2 30 L2 2 L30 2" stroke="#00f5ff" stroke-width="2" stroke-linecap="round"/>
+      <path d="M2 2 L14 14" stroke="#a8ff3e" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
+      <circle cx="2" cy="2" r="3" fill="#00f5ff"/>
+    </svg>
+  </div>
+  <div class="corner corner-br">
+    <svg viewBox="0 0 60 60" fill="none">
+      <path d="M2 30 L2 2 L30 2" stroke="#00f5ff" stroke-width="2" stroke-linecap="round"/>
+      <path d="M2 2 L14 14" stroke="#a8ff3e" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
+      <circle cx="2" cy="2" r="3" fill="#00f5ff"/>
+    </svg>
+  </div>
+
+  <div class="scene">
+
+    <!-- Spinning hex ring -->
+    <div class="hex-ring">
+      <svg viewBox="0 0 560 560" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon
+          points="280,20 520,150 520,410 280,540 40,410 40,150"
+          stroke="url(#hexGrad)"
+          stroke-width="1.5"
+          fill="none"
+          stroke-dasharray="8 6"
+          opacity="0.5"
+        />
+        <!-- Orbit dots -->
+        <circle cx="280" cy="20"  r="5" fill="#00f5ff" opacity="0.8"/>
+        <circle cx="520" cy="150" r="4" fill="#a8ff3e" opacity="0.7"/>
+        <circle cx="520" cy="410" r="3" fill="#7b4fff" opacity="0.7"/>
+        <circle cx="280" cy="540" r="5" fill="#00f5ff" opacity="0.8"/>
+        <circle cx="40"  cy="410" r="4" fill="#a8ff3e" opacity="0.7"/>
+        <circle cx="40"  cy="150" r="3" fill="#7b4fff" opacity="0.7"/>
+        <defs>
+          <linearGradient id="hexGrad" x1="0" y1="0" x2="560" y2="560" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#00f5ff"/>
+            <stop offset="50%" stop-color="#a8ff3e"/>
+            <stop offset="100%" stop-color="#7b4fff"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+
+    <!-- TEXT — z-index:10, on top of logo -->
+    <div class="text-layer">
+      <div style="position:relative;">
+        <div class="scan-line"></div>
+        <h1 class="brand-name">NeuroviaX AI</h1>
+      </div>
+      <div class="divider"></div>
+      <p class="tagline"><span>Where AI Meets Biotech</span></p>
+      <div class="cta-wrap">
+        <a href="/login" class="cta-btn">Login / Register &nbsp;→</a>
+      </div>
+    </div>
+
+  </div>
+
+  
+
+  <script>
+    // ── PARTICLE CIRCUIT BACKGROUND ──
+    const canvas = document.getElementById('bgCanvas');
+    const ctx    = canvas.getContext('2d');
+
+    let W, H, particles, connections;
+
+    function resize() {
+      W = canvas.width  = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+
+    class Particle {
+      constructor() { this.reset(); }
+      reset() {
+        this.x  = Math.random() * W;
+        this.y  = Math.random() * H;
+        this.vx = (Math.random() - 0.5) * 0.4;
+        this.vy = (Math.random() - 0.5) * 0.4;
+        this.r  = Math.random() * 2 + 1;
+        this.color = Math.random() > 0.5 ? '#00f5ff' : '#a8ff3e';
+        this.alpha = Math.random() * 0.5 + 0.2;
+        this.pulse = Math.random() * Math.PI * 2;
+      }
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.pulse += 0.02;
+        if (this.x < 0 || this.x > W || this.y < 0 || this.y > H) this.reset();
+      }
+      draw() {
+        const a = this.alpha * (0.7 + 0.3 * Math.sin(this.pulse));
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle   = this.color;
+        ctx.shadowColor = this.color;
+        ctx.shadowBlur  = 8;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function init() {
+      resize();
+      const count = Math.floor((W * H) / 14000);
+      particles   = Array.from({ length: count }, () => new Particle());
+    }
+
+    function drawConnections() {
+      const maxDist = 140;
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx   = particles[i].x - particles[j].x;
+          const dy   = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx*dx + dy*dy);
+          if (dist < maxDist) {
+            const alpha = (1 - dist / maxDist) * 0.18;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = '#00f5ff';
+            ctx.lineWidth   = 0.8;
+            ctx.shadowColor = '#00f5ff';
+            ctx.shadowBlur  = 4;
+            ctx.beginPath();
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    // Horizontal scan line across whole background
+    let scanY = 0;
+    function drawScanLine() {
+      scanY = (scanY + 1.2) % H;
+      ctx.save();
+      ctx.globalAlpha = 0.04;
+      ctx.fillStyle   = '#00f5ff';
+      ctx.fillRect(0, scanY, W, 2);
+      ctx.restore();
+    }
+
+    function loop() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Dark background with subtle gradient
+      const grad = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.7);
+      grad.addColorStop(0,   'rgba(8,20,40,1)');
+      grad.addColorStop(0.5, 'rgba(5,12,20,1)');
+      grad.addColorStop(1,   'rgba(3,8,14,1)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      drawScanLine();
+      drawConnections();
+      particles.forEach(p => { p.update(); p.draw(); });
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', () => { init(); });
+
+    init();
+    loop();
+  </script>
+</body>
+</html>

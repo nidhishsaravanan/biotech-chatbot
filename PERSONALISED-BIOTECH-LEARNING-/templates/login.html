@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --cyan:    #00f5ff;
+      --green:   #a8ff3e;
+      --purple:  #7b4fff;
+      --dark:    #050c14;
+      --dark2:   #081020;
+      --glass:   rgba(255,255,255,0.04);
+      --glass2:  rgba(255,255,255,0.08);
+      --border:  rgba(0,245,255,0.18);
+      --border2: rgba(0,245,255,0.35);
+      --text:    #e8f4ff;
+      --text2:   rgba(200,230,255,0.55);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--dark);
+      color: var(--text);
+      font-family: 'Rajdhani', sans-serif;
+      overflow: hidden;
+    }
+
+    /* ── CANVAS ── */
+    #bgCanvas { position: fixed; inset: 0; z-index: 0; }
+
+    /* ── VIGNETTE ── */
+    .vignette {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 30%, rgba(5,12,20,0.9) 100%);
+    }
+
+    /* ── CORNER HUD ── */
+    .corner {
+      position: fixed; width: 50px; height: 50px; z-index: 5;
+      opacity: 0; animation: cornerFade 1s ease forwards 0.5s;
+    }
+    .corner svg { width: 100%; height: 100%; }
+    .corner-tl { top: 20px; left: 20px; }
+    .corner-tr { top: 20px; right: 20px; transform: scaleX(-1); }
+    .corner-bl { bottom: 20px; left: 20px; transform: scaleY(-1); }
+    .corner-br { bottom: 20px; right: 20px; transform: scale(-1,-1); }
+    @keyframes cornerFade { to { opacity: 1; } }
+
+    /* ── BACK LINK ── */
+    .back-btn {
+      position: fixed; top: 24px; left: 70px;
+      z-index: 10;
+      color: var(--text2);
+      text-decoration: none;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.8rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      display: flex; align-items: center; gap: 6px;
+      transition: color 0.2s;
+      opacity: 0;
+      animation: cornerFade 1s ease forwards 0.8s;
+    }
+    .back-btn:hover { color: var(--cyan); }
+    .back-btn::before { content: '←'; font-size: 1rem; }
+
+    /* ── BRAND TOP CENTER ── */
+    .brand-top {
+      position: fixed; top: 22px; left: 50%; transform: translateX(-50%);
+      z-index: 10;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: 1rem;
+      letter-spacing: 0.12em;
+      background: linear-gradient(135deg, #fff 0%, var(--cyan) 50%, var(--green) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      opacity: 0;
+      animation: cornerFade 1s ease forwards 0.6s;
+    }
+
+    /* ── STATUS BAR ── */
+    .status-bar {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 1.2rem;
+      font-family: 'Rajdhani', sans-serif; font-size: 0.7rem;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: rgba(0,245,255,0.45); z-index: 10;
+      opacity: 0; animation: cornerFade 1s ease forwards 1.5s;
+    }
+    .status-dot {
+      width: 6px; height: 6px; background: var(--green);
+      border-radius: 50%; box-shadow: 0 0 8px var(--green);
+      animation: dotPulse 2s ease-in-out infinite;
+    }
+    @keyframes dotPulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* ══════════════════════════════
+       MAIN SCENE
+    ══════════════════════════════ */
+    .scene {
+      position: relative; z-index: 2;
+      width: 100vw; height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ── WELCOME TEXT ── */
+    .welcome-text {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700;
+      font-size: clamp(1.4rem, 3vw, 2.2rem);
+      letter-spacing: 0.08em;
+      text-align: center;
+      margin-bottom: 2rem;
+      opacity: 0;
+      animation: slideDown 0.9s cubic-bezier(0.22,1,0.36,1) forwards 0.4s;
+      background: linear-gradient(135deg, #fff 0%, var(--cyan) 60%, var(--green) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 20px rgba(0,245,255,0.4));
+    }
+    @keyframes slideDown {
+      0%   { opacity:0; transform: translateY(-20px); }
+      100% { opacity:1; transform: translateY(0); }
+    }
+
+    /* ── GLASS CARD ── */
+    .auth-card {
+      width: min(420px, 90vw);
+      background: rgba(8, 20, 40, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      padding: 2.4rem 2.2rem;
+      box-shadow:
+        0 0 0 1px rgba(0,245,255,0.06),
+        0 30px 80px rgba(0,0,0,0.6),
+        inset 0 1px 0 rgba(255,255,255,0.07);
+      opacity: 0;
+      animation: cardReveal 1s cubic-bezier(0.22,1,0.36,1) forwards 0.6s;
+      position: relative;
+      overflow: hidden;
+    }
+    /* Top glow line */
+    .auth-card::before {
+      content: '';
+      position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--green), transparent);
+      opacity: 0.6;
+    }
+    @keyframes cardReveal {
+      0%   { opacity:0; transform: translateY(30px) scale(0.97); }
+      100% { opacity:1; transform: translateY(0) scale(1); }
+    }
+
+    /* ── TABS (Login / Sign Up) ── */
+    .tabs {
+      display: flex;
+      background: rgba(0,0,0,0.35);
+      border: 1px solid rgba(0,245,255,0.1);
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 1.8rem;
+      gap: 4px;
+    }
+    .tab-btn {
+      flex: 1; padding: 0.6rem;
+      background: transparent;
+      border: none; border-radius: 8px;
+      color: var(--text2);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.25s;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--cyan), var(--green));
+      color: #050c14;
+      box-shadow: 0 0 18px rgba(0,245,255,0.35);
+    }
+    .tab-btn:not(.active):hover { color: var(--cyan); }
+
+    /* ── FORM PANELS ── */
+    .form-panel { display: none; }
+    .form-panel.active { display: block; }
+
+    /* ── LABEL ── */
+    .field-label {
+      display: block;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text2);
+      margin-bottom: 6px;
+    }
+
+    /* ── INPUT ── */
+    .field-wrap { position: relative; margin-bottom: 1.1rem; }
+    .field-input {
+      width: 100%;
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(0,245,255,0.15);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 1rem;
+      font-weight: 500;
+      padding: 0.8rem 1rem 0.8rem 2.8rem;
+      outline: none;
+      transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+      letter-spacing: 0.03em;
+    }
+    .field-input::placeholder { color: rgba(180,210,230,0.25); }
+    .field-input:focus {
+      border-color: var(--cyan);
+      background: rgba(0,20,40,0.6);
+      box-shadow: 0 0 0 3px rgba(0,245,255,0.1), 0 0 20px rgba(0,245,255,0.08);
+    }
+    /* Icon inside input */
+    .field-icon {
+      position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%);
+      font-size: 0.95rem; color: rgba(0,245,255,0.4);
+      pointer-events: none;
+      transition: color 0.25s;
+    }
+    .field-wrap:focus-within .field-icon { color: var(--cyan); }
+
+    /* Eye toggle */
+    .eye-btn {
+      position: absolute; right: 0.9rem; top: 50%; transform: translateY(-50%);
+      background: none; border: none; cursor: pointer;
+      font-size: 0.9rem; color: rgba(0,245,255,0.3);
+      transition: color 0.2s; padding: 0;
+    }
+    .eye-btn:hover { color: var(--cyan); }
+
+    /* ── FORGOT ── */
+    .forgot-row {
+      text-align: right; margin-top: -0.6rem; margin-bottom: 1.4rem;
+    }
+    .forgot-link {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.8rem; color: var(--text2);
+      text-decoration: none; letter-spacing: 0.05em;
+      transition: color 0.2s;
+    }
+    .forgot-link span { color: var(--cyan); font-weight: 600; }
+    .forgot-link:hover { color: var(--cyan); }
+
+    /* ── SUBMIT BUTTON ── */
+    .submit-btn {
+      width: 100%;
+      padding: 0.95rem;
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--green) 100%);
+      border: none; border-radius: 10px;
+      color: #050c14;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      cursor: pointer;
+      position: relative; overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 0 28px rgba(0,245,255,0.4), 0 0 60px rgba(168,255,62,0.2);
+      margin-bottom: 1.4rem;
+    }
+    .submit-btn::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.25), transparent);
+      transform: translateX(-100%);
+      transition: transform 0.4s;
+    }
+    .submit-btn:hover::before { transform: translateX(100%); }
+    .submit-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 0 45px rgba(0,245,255,0.65), 0 0 90px rgba(168,255,62,0.35);
+    }
+    .submit-btn:active { transform: translateY(-1px); }
+
+    /* ── DIVIDER ── */
+    .or-divider {
+      display: flex; align-items: center; gap: 0.8rem;
+      margin-bottom: 1.2rem;
+    }
+    .or-divider::before, .or-divider::after {
+      content: ''; flex: 1; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(0,245,255,0.2), transparent);
+    }
+    .or-divider span {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.72rem; letter-spacing: 0.1em;
+      color: var(--text2); text-transform: uppercase;
+    }
+
+    /* ── BOTTOM SWITCH TEXT ── */
+    .switch-text {
+      text-align: center;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.88rem;
+      color: var(--text2);
+      letter-spacing: 0.04em;
+    }
+    .switch-text a {
+      color: var(--cyan); font-weight: 600;
+      text-decoration: none; cursor: pointer;
+      transition: color 0.2s;
+      border-bottom: 1px solid rgba(0,245,255,0.3);
+      padding-bottom: 1px;
+    }
+    .switch-text a:hover { color: var(--green); border-color: var(--green); }
+
+    /* ── SELECT field (for level) ── */
+    .field-input option { background: #081020; color: var(--text); }
+
+    /* ── SUCCESS MESSAGE ── */
+    .success-msg {
+      display: none;
+      text-align: center;
+      padding: 1rem;
+      background: rgba(0,232,122,0.08);
+      border: 1px solid rgba(0,232,122,0.25);
+      border-radius: 10px;
+      color: var(--green);
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.9rem;
+      letter-spacing: 0.05em;
+      margin-bottom: 1rem;
+    }
+
+    /* ── ERROR MESSAGE ── */
+    .error-msg {
+      display: none;
+      text-align: center;
+      padding: 0.7rem;
+      background: rgba(239,68,68,0.08);
+      border: 1px solid rgba(239,68,68,0.25);
+      border-radius: 8px;
+      color: #ef4444;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Animated canvas background -->
+<canvas id="bgCanvas"></canvas>
+<div class="vignette"></div>
+
+<!-- Corner HUD -->
+<div class="corner corner-tl">
+  <svg viewBox="0 0 50 50" fill="none">
+    <path d="M2 26 L2 2 L26 2" stroke="#00f5ff" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="2" cy="2" r="2.5" fill="#00f5ff"/>
+  </svg>
+</div>
+<div class="corner corner-tr">
+  <svg viewBox="0 0 50 50" fill="none">
+    <path d="M2 26 L2 2 L26 2" stroke="#00f5ff" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="2" cy="2" r="2.5" fill="#00f5ff"/>
+  </svg>
+</div>
+<div class="corner corner-bl">
+  <svg viewBox="0 0 50 50" fill="none">
+    <path d="M2 26 L2 2 L26 2" stroke="#a8ff3e" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="2" cy="2" r="2.5" fill="#a8ff3e"/>
+  </svg>
+</div>
+<div class="corner corner-br">
+  <svg viewBox="0 0 50 50" fill="none">
+    <path d="M2 26 L2 2 L26 2" stroke="#a8ff3e" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="2" cy="2" r="2.5" fill="#a8ff3e"/>
+  </svg>
+</div>
+
+<!-- Back button -->
+<a href="index.html" class="back-btn">Back</a>
+
+<!-- Brand name top center -->
+
+
+<!-- MAIN SCENE -->
+<div class="scene">
+
+  <!-- Welcome heading -->
+  <div class="welcome-text" id="welcomeText">Welcome Back</div>
+
+  <!-- Glass Card -->
+  <div class="auth-card">
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Login</button>
+      <button class="tab-btn" id="tab-signup" onclick="switchTab('signup')">Sign Up</button>
+    </div>
+
+    <!-- ── LOGIN PANEL ── -->
+    <div class="form-panel active" id="panel-login">
+      <div class="success-msg" id="login-success">✓ &nbsp;Login successful! Redirecting...</div>
+      <div class="error-msg"   id="login-error">⚠ Invalid username or password.</div>
+
+      <div class="field-wrap">
+        <span class="field-icon">👤</span>
+        <label class="field-label" style="margin-left:1.8rem">Username</label>
+        <input type="text" class="field-input" id="login-username" placeholder="Enter your username" autocomplete="off"/>
+      </div>
+
+      <div class="field-wrap">
+        <span class="field-icon">🔒</span>
+        <label class="field-label" style="margin-left:1.8rem">Password</label>
+        <input type="password" class="field-input" id="login-password" placeholder="••••••••"/>
+        <button class="eye-btn" onclick="toggleEye('login-password', this)">👁</button>
+      </div>
+
+      <div class="forgot-row">
+        <a href="#" class="forgot-link">Forgot your <span>password?</span></a>
+      </div>
+
+      <button class="submit-btn" onclick="handleLogin()">Log In →</button>
+
+      <div class="switch-text">
+        Don't have an account? <a onclick="switchTab('signup')">Sign Up</a>
+      </div>
+    </div>
+
+    <!-- ── SIGN UP PANEL ── -->
+    <div class="form-panel" id="panel-signup">
+      <div class="success-msg" id="signup-success">✓ &nbsp;Account created! Redirecting...</div>
+      <div class="error-msg"   id="signup-error">⚠ Please fill all fields correctly.</div>
+
+      <div class="field-wrap">
+        <span class="field-icon">✦</span>
+        <label class="field-label" style="margin-left:1.8rem">Full Name</label>
+        <input type="text" class="field-input" id="reg-name" placeholder="Your full name"/>
+      </div>
+
+      <div class="field-wrap">
+        <span class="field-icon">👤</span>
+        <label class="field-label" style="margin-left:1.8rem">Username</label>
+        <input type="text" class="field-input" id="reg-username" placeholder="Choose a username"/>
+      </div>
+
+      <div class="field-wrap">
+        <span class="field-icon">📧</span>
+        <label class="field-label" style="margin-left:1.8rem">Email</label>
+        <input type="email" class="field-input" id="reg-email" placeholder="you@email.com"/>
+      </div>
+
+      <div class="field-wrap">
+        <span class="field-icon">🧬</span>
+        <label class="field-label" style="margin-left:1.8rem">Knowledge Level</label>
+        <select class="field-input" id="reg-level" style="padding-left:2.8rem; cursor:pointer">
+          <option value="">Select your level</option>
+          <option value="beginner">🌱 Beginner</option>
+          <option value="intermediate">🔬 Intermediate</option>
+          <option value="advanced">🧬 Advanced</option>
+        </select>
+      </div>
+
+      <div class="field-wrap">
+        <span class="field-icon">🔒</span>
+        <label class="field-label" style="margin-left:1.8rem">Password</label>
+        <input type="password" class="field-input" id="reg-password" placeholder="Create a strong password"/>
+        <button class="eye-btn" onclick="toggleEye('reg-password', this)">👁</button>
+      </div>
+
+      <button class="submit-btn" onclick="handleSignup()">Create Account →</button>
+
+      <div class="switch-text">
+        Already have an account? <a onclick="switchTab('login')">Log In</a>
+      </div>
+    </div>
+
+  </div><!-- /auth-card -->
+</div><!-- /scene -->
+
+<script>
+  /* ══ TAB SWITCHER ══ */
+  function switchTab(tab) {
+    const isLogin = tab === 'login';
+
+    document.getElementById('tab-login').classList.toggle('active', isLogin);
+    document.getElementById('tab-signup').classList.toggle('active', !isLogin);
+    document.getElementById('panel-login').classList.toggle('active', isLogin);
+    document.getElementById('panel-signup').classList.toggle('active', !isLogin);
+    document.getElementById('welcomeText').textContent = isLogin ? 'Welcome Back' : 'Create Account';
+
+    // hide any old messages
+    ['login-success','login-error','signup-success','signup-error']
+      .forEach(id => document.getElementById(id).style.display = 'none');
+  }
+
+  /* ══ PASSWORD TOGGLE ══ */
+  function toggleEye(inputId, btn) {
+    const inp = document.getElementById(inputId);
+    const isHidden = inp.type === 'password';
+    inp.type = isHidden ? 'text' : 'password';
+    btn.textContent = isHidden ? '🙈' : '👁';
+  }
+
+  /* ══ LOGIN HANDLER ══ */
+  function handleLogin() {
+    const user = document.getElementById('login-username').value.trim();
+    const pass = document.getElementById('login-password').value.trim();
+    const err  = document.getElementById('login-error');
+    const ok   = document.getElementById('login-success');
+
+    err.style.display = 'none';
+    ok.style.display  = 'none';
+
+    if (!user || !pass) {
+      err.style.display = 'block';
+      err.textContent = '⚠ Please fill in both fields.';
+      return;
+    }
+    // Show success → redirect to learn page
+    ok.style.display = 'block';
+    setTimeout(() => { window.location.href = '/learn'; }, 1500);
+  }
+
+  /* ══ SIGNUP HANDLER ══ */
+  function handleSignup() {
+    const name  = document.getElementById('reg-name').value.trim();
+    const user  = document.getElementById('reg-username').value.trim();
+    const email = document.getElementById('reg-email').value.trim();
+    const level = document.getElementById('reg-level').value;
+    const pass  = document.getElementById('reg-password').value.trim();
+    const err   = document.getElementById('signup-error');
+    const ok    = document.getElementById('signup-success');
+
+    err.style.display = 'none';
+    ok.style.display  = 'none';
+
+    if (!name || !user || !email || !level || !pass) {
+      err.style.display = 'block';
+      return;
+    }
+    ok.style.display = 'block';
+    setTimeout(() => { window.location.href = '/learn'; }, 1500);
+  }
+
+  /* ══ PARTICLE CANVAS ══ */
+  const canvas = document.getElementById('bgCanvas');
+  const ctx    = canvas.getContext('2d');
+  let W, H, particles;
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  class Particle {
+    constructor() { this.reset(); }
+    reset() {
+      this.x  = Math.random() * W;
+      this.y  = Math.random() * H;
+      this.vx = (Math.random() - 0.5) * 0.35;
+      this.vy = (Math.random() - 0.5) * 0.35;
+      this.r  = Math.random() * 1.8 + 0.8;
+      this.color = Math.random() > 0.5 ? '#00f5ff' : '#a8ff3e';
+      this.alpha = Math.random() * 0.45 + 0.1;
+      this.pulse = Math.random() * Math.PI * 2;
+    }
+    update() {
+      this.x += this.vx; this.y += this.vy; this.pulse += 0.018;
+      if (this.x < 0 || this.x > W || this.y < 0 || this.y > H) this.reset();
+    }
+    draw() {
+      const a = this.alpha * (0.6 + 0.4 * Math.sin(this.pulse));
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = this.color;
+      ctx.shadowColor = this.color;
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawConnections() {
+    const maxD = 130;
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const d  = Math.sqrt(dx*dx + dy*dy);
+        if (d < maxD) {
+          ctx.save();
+          ctx.globalAlpha = (1 - d/maxD) * 0.14;
+          ctx.strokeStyle = '#00f5ff';
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  let scanY = 0;
+  function loop() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Background gradient
+    const g = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.75);
+    g.addColorStop(0, 'rgba(8,20,40,1)');
+    g.addColorStop(0.6, 'rgba(5,12,20,1)');
+    g.addColorStop(1, 'rgba(3,8,14,1)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // Scan line
+    scanY = (scanY + 1) % H;
+    ctx.save(); ctx.globalAlpha = 0.03;
+    ctx.fillStyle = '#00f5ff';
+    ctx.fillRect(0, scanY, W, 2);
+    ctx.restore();
+
+    drawConnections();
+    particles.forEach(p => { p.update(); p.draw(); });
+    requestAnimationFrame(loop);
+  }
+
+  function init() {
+    resize();
+    const count = Math.floor((W * H) / 15000);
+    particles = Array.from({ length: count }, () => new Particle());
+  }
+
+  window.addEventListener('resize', init);
+  init();
+  loop();
+</script>
+</body>
+</html>
